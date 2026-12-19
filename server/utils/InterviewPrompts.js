@@ -29,4 +29,34 @@ Rules for deciding:
 - If this feels like a natural point to end the round (around 5-6 questions total have been asked, use your judgement based on conversation depth), use "end_round" with an empty question.`;
 }
 
-module.exports = { buildFirstQuestionPrompt, buildFollowUpPrompt };
+function buildEvaluationPrompt({ type, preferredJobRole, questions }) {
+  const transcript = questions
+    .map((q, i) => `Q${i + 1}${q.isFollowUp ? ' (follow-up)' : ''}: ${q.text}\nA${i + 1}: ${q.answer || '(no answer given)'}`)
+    .join('\n\n');
+
+  return `You are evaluating a completed ${type} interview for a candidate applying for "${preferredJobRole || 'Software Engineer'}".
+
+Here is the full transcript:
+${transcript}
+
+Evaluate the candidate's overall performance. Respond with ONLY a valid JSON object, no markdown, no code fences, in exactly this shape:
+{
+  "overallScore": <number from 0 to 100>,
+  "criteria": [
+    { "name": "Accuracy", "score": <number from 0 to 100>, "feedback": "short, evidence-based note" },
+    { "name": "Relevance", "score": <number from 0 to 100>, "feedback": "short, evidence-based note" },
+    { "name": "Depth and reasoning", "score": <number from 0 to 100>, "feedback": "short, evidence-based note" },
+    { "name": "Communication clarity", "score": <number from 0 to 100>, "feedback": "short, evidence-based note" }
+  ],
+  "topics": [
+    { "name": "topic actually covered", "score": <number from 0 to 100>, "feedback": "short, evidence-based note" }
+  ],
+  "strengths": ["short point 1", "short point 2"],
+  "improvements": ["short point 1", "short point 2"],
+  "summary": "2-3 sentence overall feedback summary"
+}
+
+Include each criterion exactly once. Infer topic names from the interview questions and answers; do not invent topics that were not discussed. Adapt "Accuracy" to the selected round (for example, behavioral appropriateness for HR and reasoning accuracy for aptitude). Base all scores on evidence in the transcript. Be honest and specific, not generic.`;
+}
+
+module.exports = { buildFirstQuestionPrompt, buildFollowUpPrompt, buildEvaluationPrompt };

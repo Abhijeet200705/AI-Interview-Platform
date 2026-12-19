@@ -5,6 +5,7 @@ import Dashboard from './pages/Dashboard';
 import InterviewSelect from './pages/InterviewSelect';
 import InterviewRoom from './pages/InterviewRoom';
 import ProtectedRoute from './components/ProtectedRoute';
+import Report from './pages/Report';
 
 function App() {
   return (
@@ -36,6 +37,15 @@ function App() {
           </ProtectedRoute>
         }
       />
+
+      <Route
+  path="/interview/:interviewId/report"
+  element={
+    <ProtectedRoute>
+      <Report />
+    </ProtectedRoute>
+  }
+/>
     </Routes>
   );
 }

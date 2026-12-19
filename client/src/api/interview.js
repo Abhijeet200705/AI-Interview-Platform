@@ -4,6 +4,14 @@ export const startInterview = (type) => {
   return api.post('/interview/start', { type });
 };
 
-export const submitAnswer = (interviewId, answer) => {
-  return api.post(`/interview/${interviewId}/answer`, { answer });
+export const submitAnswer = (interviewId, questionId, answer, requestId) => {
+  return api.post(`/interview/${interviewId}/answer`, { questionId, answer, requestId });
 };
+
+export const getReport = (interviewId) => {
+  return api.get(`/interview/${interviewId}/report`);
+};
+
+export const getInterviewHistory = () => api.get('/interview/history');
+
+export const getAdminOverview = () => api.get('/interview/admin/overview');

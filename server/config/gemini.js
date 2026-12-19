@@ -1,13 +1,16 @@
-const { GoogleGenAI } = require('@google/genai');
+const Groq = require('groq-sdk');
+const { retryOnRateLimit } = require('../utils/retryOnRateLimit');
 
-const ai = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY });
+const groq = new Groq({ apiKey: process.env.GROQ_API_KEY, maxRetries: 0 });
 
 async function generateText(prompt) {
-  const interaction = await ai.interactions.create({
-    model: 'gemini-3.8-flash',
-    input: prompt,
+  return retryOnRateLimit(async () => {
+    const completion = await groq.chat.completions.create({
+      messages: [{ role: 'user', content: prompt }],
+      model: 'openai/gpt-oss-20b',
+    });
+    return completion.choices[0]?.message?.content || '';
   });
-  return interaction.output_text;
 }
 
 module.exports = { generateText };

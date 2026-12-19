@@ -1,28 +1,33 @@
-const { protect, adminOnly } = require('../middleware/authMiddleware');
+const { protect } = require('../middleware/authMiddleware');
 const express = require('express');
 const bcrypt = require('bcryptjs');
 const jwt = require('jsonwebtoken');
 const User = require('../models/User');
+const validateBody = require('../middleware/validateBody');
+const { z } = require('zod');
 
 const router = express.Router();
 
+const registerSchema = z.object({
+  name: z.string().trim().min(1, 'Name is required').max(100),
+  email: z.string().trim().email('Invalid email format').max(254).transform((email) => email.toLowerCase()),
+  password: z.string().min(8, 'Password must be at least 8 characters').max(128),
+  skills: z.array(z.string().trim().min(1).max(100)).max(30).optional(),
+  experience: z.string().trim().max(500).optional(),
+  preferredJobRole: z.string().trim().max(100).optional(),
+}).strict();
+
+const loginSchema = z.object({
+  email: z.string().trim().email('Invalid email format').max(254).transform((email) => email.toLowerCase()),
+  password: z.string().min(1).max(128),
+}).strict();
+
 // Register
-router.post('/register', async (req, res) => {
+router.post('/register', validateBody(registerSchema), async (req, res) => {
   try {
     const { name, email, password, skills, experience, preferredJobRole } = req.body;
 
-    if (!name || !email || !password) {
-      return res.status(400).json({ message: 'Name, email and password are required' });
-    }
-    if (!/^\S+@\S+\.\S+$/.test(email)) {
-      return res.status(400).json({ message: 'Invalid email format' });
-    }
-    if (password.length < 8) {
-      return res.status(400).json({ message: 'Password must be at least 8 characters' });
-    }
-
-    const normalizedEmail = email.toLowerCase();
-    const existingUser = await User.findOne({ email: normalizedEmail });
+    const existingUser = await User.findOne({ email });
     if (existingUser) {
       return res.status(400).json({ message: 'User already exists' });
     }
@@ -30,7 +35,7 @@ router.post('/register', async (req, res) => {
     const hashedPassword = await bcrypt.hash(password, 10);
     const user = await User.create({
       name,
-      email: normalizedEmail,
+      email,
       password: hashedPassword,
       skills: skills || [],
       experience: experience || '',
@@ -52,16 +57,17 @@ router.post('/register', async (req, res) => {
       },
     });
   } catch (err) {
-    res.status(500).json({ message: 'Server error', error: err.message });
+    console.error('Registration failed:', err);
+    res.status(500).json({ message: 'Registration failed. Please try again.' });
   }
 });
 
 // Login
-router.post('/login', async (req, res) => {
+router.post('/login', validateBody(loginSchema), async (req, res) => {
   try {
     const { email, password } = req.body;
 
-    const user = await User.findOne({ email: email.toLowerCase() });
+    const user = await User.findOne({ email });
     if (!user) {
       return res.status(400).json({ message: 'Invalid credentials' });
     }
@@ -73,9 +79,21 @@ router.post('/login', async (req, res) => {
 
     const token = jwt.sign({ id: user._id, role: user.role }, process.env.JWT_SECRET, { expiresIn: '7d' });
 
-    res.json({ token, user: { id: user._id, name: user.name, email: user.email, role: user.role } });
+    res.json({
+      token,
+      user: {
+        id: user._id,
+        name: user.name,
+        email: user.email,
+        role: user.role,
+        skills: user.skills,
+        experience: user.experience,
+        preferredJobRole: user.preferredJobRole,
+      },
+    });
   } catch (err) {
-    res.status(500).json({ message: 'Server error', error: err.message });
+    console.error('Login failed:', err);
+    res.status(500).json({ message: 'Login failed. Please try again.' });
   }
 });
 
@@ -84,11 +102,5 @@ router.post('/login', async (req, res) => {
 router.get('/me', protect, (req, res) => {
   res.json({ user: req.user });
 });
-
-// Temporary route to test admin protection (we'll delete it later)
-router.get('/admin-check', protect, adminOnly, (req, res) => {
-  res.json({ message: 'Welcome, admin' });
-});
-
 
 module.exports = router;

@@ -2,13 +2,25 @@ require('dotenv').config();
 const interviewRoutes = require('./routes/InterviewRoutes');
 const express = require('express');
 const cors = require('cors');
+const helmet = require('helmet');
+const { rateLimit } = require('express-rate-limit');
 const mongoose = require('mongoose');
 const authRoutes = require('./routes/authRoutes');
 
 const app = express();
-app.use(cors());
-app.use(express.json());
-app.use('/api/auth', authRoutes);
+app.use(helmet());
+app.use(cors({ origin: process.env.CLIENT_URL || 'http://localhost:5173' }));
+app.use(express.json({ limit: '16kb' }));
+
+const authLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  limit: 20,
+  standardHeaders: 'draft-8',
+  legacyHeaders: false,
+  message: { message: 'Too many authentication attempts. Please try again later.' },
+});
+
+app.use('/api/auth', authLimiter, authRoutes);
 app.use('/api/interview', interviewRoutes);
 
 app.get('/', (req, res) => {
