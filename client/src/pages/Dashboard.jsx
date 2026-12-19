@@ -137,6 +137,18 @@ function Dashboard() {
                     ? ` — ${interview.evaluation.overallScore}/100`
                     : ''}
                   {` — ${interview.violations.length} integrity event(s)`}
+                  {interview.violations.length > 0 && (
+                    <details>
+                      <summary>Integrity event timeline</summary>
+                      <ul>
+                        {interview.violations.map((violation) => (
+                          <li key={violation._id}>
+                            {violation.type.replaceAll('_', ' ')} — {formatDate(violation.timestamp)}
+                          </li>
+                        ))}
+                      </ul>
+                    </details>
+                  )}
                 </li>
               ))}
             </ul>
@@ -165,7 +177,7 @@ function Dashboard() {
                     : ''}
                   {` · Integrity events: ${interview.violations.length}`}
                 </p>
-                {interview.status === 'completed' && (
+                {['completed', 'terminated_integrity', 'timed_out'].includes(interview.status) && (
                   <button onClick={() => navigate(`/interview/${interview._id}/report`)}>
                     View report
                   </button>

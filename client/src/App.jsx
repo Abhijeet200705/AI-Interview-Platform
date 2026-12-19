@@ -4,6 +4,7 @@ import Register from './pages/Register';
 import Dashboard from './pages/Dashboard';
 import InterviewSelect from './pages/InterviewSelect';
 import InterviewRoom from './pages/InterviewRoom';
+import InterviewOnboarding from './pages/InterviewOnboarding';
 import ProtectedRoute from './components/ProtectedRoute';
 import Report from './pages/Report';
 
@@ -26,6 +27,14 @@ function App() {
         element={
           <ProtectedRoute>
             <InterviewSelect />
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/interview/:type/setup"
+        element={
+          <ProtectedRoute>
+            <InterviewOnboarding />
           </ProtectedRoute>
         }
       />

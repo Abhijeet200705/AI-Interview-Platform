@@ -15,6 +15,10 @@ and review an AI-generated scorecard.
   or weak answers.
 - Browser speech playback for interviewer questions and optional voice
   transcription with an editable transcript.
+- Four-step pre-interview consent, optional microphone/camera checks, and
+  fullscreen entry.
+- Tab-switch, window-blur, and fullscreen-exit event timeline with a configurable
+  auto-end threshold and round timer.
 - AI-generated opening questions and answer-aware follow-ups using Groq
   (`openai/gpt-oss-20b`).
 - Duplicate answer-request protection and a server-enforced seven-question cap.
@@ -27,9 +31,10 @@ and review an AI-generated scorecard.
 
 Integrity monitoring detects and records selected browser events; it cannot
 prevent a candidate from leaving the page or guarantee that other resources
-are not being used. Uploaded PDF files are processed in memory and are not
-stored as files; extracted resume text and its validated summary are stored in
-MongoDB. Raw extracted text is excluded from normal user queries.
+are not being used. The default policy ends a round after three recorded events.
+Uploaded PDF files are processed in memory and are not stored as files;
+extracted resume text and its validated summary are stored in MongoDB. Raw
+extracted text is excluded from normal user queries.
 Voice recognition starts only after the candidate selects **Answer by voice**
 and grants browser microphone permission. No camera is requested by the voice
 interview flow. The browser voice adapter is isolated under
@@ -69,6 +74,8 @@ Copy `server/.env.example` to `server/.env` and set:
 | `MONGO_URI` | MongoDB connection string |
 | `JWT_SECRET` | Secret used to sign authentication tokens |
 | `GROQ_API_KEY` | Groq API key |
+| `MAX_INTEGRITY_VIOLATIONS` | Integrity-event threshold before auto-ending; defaults to `3` |
+| `INTERVIEW_TIME_LIMIT_MINUTES` | Interview duration; defaults to `30` minutes |
 
 Copy `client/.env.example` to `client/.env` if the API is not at the default
 `http://localhost:5000/api`, then set `VITE_API_BASE_URL` to the API base URL.
@@ -125,8 +132,6 @@ a valid Groq API key.
 The following larger product capabilities are not part of the current
 implementation:
 
-- Consent-based microphone/camera checks and a pre-interview onboarding flow.
-- Configurable integrity policy, violation timeline, and interview timer.
 - A real coding editor and structured aptitude questions.
 - Expanded scorecards, downloadable reports, dashboard filters/trends, and
   paginated admin analytics.
@@ -138,6 +143,8 @@ implementation:
   resources.
 - The coding round currently uses text questions and answers; submitted code
   is not run or evaluated by a code-execution sandbox.
+- Microphone and camera checks are optional. Camera preview and the lighting
+  estimate run locally in the browser; video is never uploaded or stored.
 - Voice recognition support varies by browser; Chrome and Edge generally have
   the broadest Web Speech API support. Browser speech recognition may use
   browser-vendor services. No paid speech provider is configured. If a browser

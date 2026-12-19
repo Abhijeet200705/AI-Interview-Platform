@@ -13,7 +13,7 @@ function InterviewSelect() {
   const navigate = useNavigate();
 
   const handleSelect = (type) => {
-    navigate(`/interview/${type}`);
+    navigate(`/interview/${type}/setup`);
   };
 
   return (

@@ -55,6 +55,7 @@ function Report() {
   return (
     <div style={{ maxWidth: 700, margin: '60px auto' }}>
       <h2>{type} Interview Report</h2>
+      <p>Interview status: {interview.status.replaceAll('_', ' ')}</p>
 
       <h3>Overall Score: {evaluation.overallScore} / 100</h3>
       <p>{evaluation.summary}</p>
@@ -96,9 +97,19 @@ function Report() {
       </ul>
 
       {violations?.length > 0 && (
-        <p style={{ color: '#a60' }}>
-          ⚠️ {violations.length} integrity violation(s) recorded during this interview.
-        </p>
+        <section>
+          <h4>Integrity event timeline</h4>
+          <p style={{ color: '#a60' }}>
+            {violations.length} integrity event(s) were detected and recorded. These events do not prevent leaving the interview.
+          </p>
+          <ol>
+            {violations.map((violation) => (
+              <li key={violation._id}>
+                {violation.type.replaceAll('_', ' ')} — {new Date(violation.timestamp).toLocaleString()}
+              </li>
+            ))}
+          </ol>
+        </section>
       )}
 
       <h4>Questions & Answers</h4>

@@ -1,17 +1,22 @@
-import { useState, useEffect, useRef } from "react";
+import { useState, useEffect, useRef, useCallback } from "react";
 import { useIntegrityMonitor } from "../hooks/useIntegrityMonitor";
 import { useSpeechRecognition } from "../hooks/useSpeechRecognition";
 import { useSpeechSynthesis } from "../hooks/useSpeechSynthesis";
-import { useParams, useNavigate } from "react-router-dom";
-import { startInterview, submitAnswer } from "../api/interview";
+import { useParams, useNavigate, useLocation } from "react-router-dom";
+import { endInterviewAfterTimeout, startInterview, submitAnswer } from "../api/interview";
 
 function InterviewRoom() {
   const { type } = useParams();
   const navigate = useNavigate();
+  const location = useLocation();
+  const onboardingComplete = location.state?.onboardingComplete === true;
 
   const [interviewId, setInterviewId] = useState(null);
   const [question, setQuestion] = useState(null);
   const [difficulty, setDifficulty] = useState('easy');
+  const [startedAt, setStartedAt] = useState(null);
+  const [timeLimitSeconds, setTimeLimitSeconds] = useState(null);
+  const [remainingSeconds, setRemainingSeconds] = useState(null);
   const [answer, setAnswer] = useState("");
   const [status, setStatus] = useState("loading"); // loading | in-progress | completed | error
   const [error, setError] = useState("");
@@ -21,6 +26,7 @@ function InterviewRoom() {
   const [selectedVoiceURI, setSelectedVoiceURI] = useState("");
   const startRequestRef = useRef({ type: null, promise: null });
   const submissionRef = useRef(null);
+  const timeoutRequestRef = useRef(false);
 
   const {
     supported: synthesisSupported,
@@ -41,7 +47,7 @@ function InterviewRoom() {
     reset: resetRecognition,
   } = useSpeechRecognition();
 
-  const { violationCount, lastWarning, monitorError, isFullscreen } = useIntegrityMonitor(
+  const { violationCount, lastWarning, monitorError, isFullscreen, terminated } = useIntegrityMonitor(
     interviewId,
     status === "in-progress",
   );
@@ -53,6 +59,11 @@ function InterviewRoom() {
   }, [question?._id, question?.text, status, muted, selectedVoiceURI, speak]);
 
   useEffect(() => {
+    if (!onboardingComplete) {
+      navigate(`/interview/${type}/setup`, { replace: true });
+      return undefined;
+    }
+
     if (startRequestRef.current.type !== type) {
       startRequestRef.current = { type, promise: startInterview(type) };
     }
@@ -65,6 +76,8 @@ function InterviewRoom() {
         setInterviewId(res.data.interviewId);
         setQuestion(res.data.question);
         setDifficulty(res.data.difficulty || 'easy');
+        setStartedAt(res.data.startedAt);
+        setTimeLimitSeconds(res.data.timeLimitSeconds);
         setWarning(res.data.warning || "");
         setStatus("in-progress");
       })
@@ -77,7 +90,47 @@ function InterviewRoom() {
     return () => {
       active = false;
     };
-  }, [type]);
+  }, [type, onboardingComplete, navigate]);
+
+  const endForTimeout = useCallback(async () => {
+    if (timeoutRequestRef.current || !interviewId) return;
+    timeoutRequestRef.current = true;
+    cancelSpeech();
+    stopRecognition();
+    setSubmitting(true);
+    setError('');
+    try {
+      const response = await endInterviewAfterTimeout(interviewId);
+      if (response.data.status === 'timed_out') {
+        setStatus('timed_out');
+      } else if (response.data.status === 'terminated_integrity') {
+        setStatus('terminated_integrity');
+      } else if (response.data.status === 'completed') {
+        setStatus('completed');
+      } else {
+        setError('The server did not end the interview. Retry ending it or contact support.');
+        timeoutRequestRef.current = false;
+      }
+    } catch (err) {
+      setError(err.response?.data?.message || 'Could not end the interview at the time limit.');
+      timeoutRequestRef.current = false;
+    } finally {
+      setSubmitting(false);
+    }
+  }, [interviewId, cancelSpeech, stopRecognition]);
+
+  useEffect(() => {
+    if (status !== 'in-progress' || terminated || !startedAt || !timeLimitSeconds) return undefined;
+    const updateTimer = () => {
+      const deadline = new Date(startedAt).getTime() + timeLimitSeconds * 1000;
+      const remaining = Math.max(0, Math.ceil((deadline - Date.now()) / 1000));
+      setRemainingSeconds(remaining);
+      if (remaining === 0) endForTimeout();
+    };
+    updateTimer();
+    const interval = window.setInterval(updateTimer, 1000);
+    return () => window.clearInterval(interval);
+  }, [status, terminated, startedAt, timeLimitSeconds, endForTimeout]);
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -112,6 +165,9 @@ function InterviewRoom() {
         submissionRef.current = null;
         setDifficulty(res.data.difficulty || difficulty);
         setStatus("completed");
+      } else if (res.data.status === 'timed_out') {
+        submissionRef.current = null;
+        setStatus('timed_out');
       } else {
         submissionRef.current = null;
         setQuestion(res.data.question);
@@ -152,6 +208,21 @@ function InterviewRoom() {
         <button onClick={() => navigate('/dashboard')} style={{ marginLeft: '12px' }}>
           Back to Dashboard
         </button>
+      </div>
+    );
+  }
+
+  if (terminated || status === 'terminated_integrity' || status === 'timed_out') {
+    return (
+      <div style={{ maxWidth: 700, margin: '60px auto' }}>
+        <h2>{status === 'timed_out' ? 'Interview time limit reached' : 'Interview ended after integrity events'}</h2>
+        <p>
+          {status === 'timed_out'
+            ? 'The configured interview time limit has elapsed.'
+            : 'The configured integrity-event limit was reached. Events were recorded, but leaving the page was not prevented.'}
+        </p>
+        <button onClick={() => navigate(`/interview/${interviewId}/report`)}>View Report</button>
+        <button onClick={() => navigate('/dashboard')} style={{ marginLeft: 12 }}>Back to Dashboard</button>
       </div>
     );
   }
@@ -255,6 +326,19 @@ function InterviewRoom() {
       )}
       <h2>{type} Interview</h2>
       <p>Difficulty: {difficulty}</p>
+      {remainingSeconds != null && (
+        <p role="timer">
+          Time remaining: {Math.floor(remainingSeconds / 60)}:{String(remainingSeconds % 60).padStart(2, '0')}
+        </p>
+      )}
+      {remainingSeconds === 0 && error && (
+        <button type="button" onClick={() => {
+          timeoutRequestRef.current = false;
+          endForTimeout();
+        }}>
+          Retry ending interview
+        </button>
+      )}
       {question?.isFollowUp && (
         <p style={{ fontStyle: "italic" }}>Follow-up question</p>
       )}

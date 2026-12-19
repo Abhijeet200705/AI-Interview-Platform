@@ -12,10 +12,15 @@ const questionSchema = new mongoose.Schema({
 const interviewSchema = new mongoose.Schema({
   user: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true },
   type: { type: String, enum: ['technical', 'hr', 'aptitude', 'coding'], required: true },
-  status: { type: String, enum: ['in-progress', 'completed'], default: 'in-progress' },
+  status: {
+    type: String,
+    enum: ['in-progress', 'completed', 'terminated_integrity', 'timed_out'],
+    default: 'in-progress',
+  },
   difficulty: { type: String, enum: ['easy', 'medium', 'hard'], default: 'easy' },
   strongAnswerStreak: { type: Number, min: 0, default: 0 },
   weakAnswerStreak: { type: Number, min: 0, default: 0 },
+  timeLimitSeconds: { type: Number, min: 1 },
   questions: [questionSchema],
   activeAnswerRequestId: { type: String },
   activeAnswerQuestionId: { type: mongoose.Schema.Types.ObjectId },
@@ -23,7 +28,7 @@ const interviewSchema = new mongoose.Schema({
   lastAnswerQuestionId: { type: mongoose.Schema.Types.ObjectId },
   lastAnswerResponse: { type: mongoose.Schema.Types.Mixed },
   violations: [{
-    type: { type: String, enum: ['tab_switch', 'fullscreen_exit'] },
+    type: { type: String, enum: ['tab_switch', 'window_blur', 'fullscreen_exit'] },
     timestamp: { type: Date, default: Date.now },
   }],
   evaluation: {

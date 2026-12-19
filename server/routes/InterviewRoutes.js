@@ -10,6 +10,7 @@ const { adaptDifficulty, getInitialDifficulty } = require('../utils/difficulty')
 const { protect, adminOnly } = require('../middleware/authMiddleware');
 const validateBody = require('../middleware/validateBody');
 const aiLimiter = require('../middleware/aiRateLimit');
+const { maxIntegrityViolations, interviewTimeLimitSeconds } = require('../config/interviewPolicy');
 
 const router = express.Router();
 
@@ -24,11 +25,17 @@ const answerSchema = z.object({
 }).strict();
 
 const violationSchema = z.object({
-  type: z.enum(['tab_switch', 'fullscreen_exit']),
+  type: z.enum(['tab_switch', 'window_blur', 'fullscreen_exit']),
 }).strict();
 
 function isValidInterviewId(id) {
   return mongoose.isValidObjectId(id);
+}
+
+function interviewHasTimedOut(interview, now = Date.now()) {
+  const startedAt = new Date(interview.startedAt).getTime();
+  const timeLimitSeconds = interview.timeLimitSeconds || interviewTimeLimitSeconds;
+  return now >= startedAt + timeLimitSeconds * 1000;
 }
 
 function fallbackQuestion(type) {
@@ -116,6 +123,7 @@ router.post('/start', protect, aiLimiter, validateBody(startSchema), async (req,
     }
 
     const difficulty = getInitialDifficulty(user.experience);
+    const startedAt = new Date();
     const prompt = buildFirstQuestionPrompt({
       type,
       skills: user.skills,
@@ -139,6 +147,8 @@ router.post('/start', protect, aiLimiter, validateBody(startSchema), async (req,
       user: user._id,
       type,
       difficulty,
+      startedAt,
+      timeLimitSeconds: interviewTimeLimitSeconds,
       questions: [{ text: questionText, isFollowUp: false, isFallback: usedFallback }],
     });
 
@@ -146,6 +156,8 @@ router.post('/start', protect, aiLimiter, validateBody(startSchema), async (req,
       interviewId: interview._id,
       question: interview.questions[0],
       difficulty,
+      startedAt,
+      timeLimitSeconds: interview.timeLimitSeconds,
       ...(usedFallback && { warning: 'The AI returned an empty question, so a standard question is being used.' }),
     });
   } catch (err) {
@@ -180,6 +192,19 @@ router.post('/:interviewId/answer', protect, aiLimiter, validateBody(answerSchem
     }
     if (interview.status === 'completed') {
       return res.status(400).json({ message: 'Interview already completed' });
+    }
+    if (interview.status !== 'in-progress') {
+      return res.status(400).json({ message: 'Interview is no longer active' });
+    }
+    if (interviewHasTimedOut(interview)) {
+      const timedOutInterview = await Interview.findOneAndUpdate(
+        { _id: interviewId, user: req.user._id, status: 'in-progress' },
+        { $set: { status: 'timed_out', endedAt: new Date() } },
+        { new: true },
+      );
+      if (timedOutInterview) return res.json({ status: timedOutInterview.status });
+      const currentInterview = await Interview.findById(interviewId);
+      return res.json({ status: currentInterview?.status || 'timed_out' });
     }
 
     const currentQuestion = interview.questions[interview.questions.length - 1];
@@ -316,6 +341,38 @@ router.post('/:interviewId/answer', protect, aiLimiter, validateBody(answerSchem
   }
 });
 
+router.post('/:interviewId/timeout', protect, async (req, res) => {
+  try {
+    const { interviewId } = req.params;
+    if (!isValidInterviewId(interviewId)) {
+      return res.status(400).json({ message: 'Invalid interview ID' });
+    }
+
+    const interview = await Interview.findById(interviewId);
+    if (!interview) {
+      return res.status(404).json({ message: 'Interview not found' });
+    }
+    if (interview.user.toString() !== req.user._id.toString()) {
+      return res.status(403).json({ message: 'Not your interview' });
+    }
+    if (interview.status !== 'in-progress') {
+      return res.json({ status: interview.status });
+    }
+    if (!interviewHasTimedOut(interview)) {
+      return res.status(400).json({ message: 'The interview time limit has not elapsed.' });
+    }
+
+    const timedOutInterview = await Interview.findOneAndUpdate(
+      { _id: interviewId, user: req.user._id, status: 'in-progress' },
+      { $set: { status: 'timed_out', endedAt: new Date() } },
+      { new: true },
+    );
+    return res.json({ status: timedOutInterview?.status || 'timed_out' });
+  } catch (err) {
+    console.error('Failed to end timed-out interview:', err);
+    return res.status(500).json({ message: 'Could not end the interview after its time limit.' });
+  }
+});
 
 // Log an integrity violation (tab switch / fullscreen exit)
 router.post('/:interviewId/violation', protect, validateBody(violationSchema), async (req, res) => {
@@ -338,22 +395,55 @@ router.post('/:interviewId/violation', protect, validateBody(violationSchema), a
       return res.status(400).json({ message: 'Interview is already completed' });
     }
 
+    const eventTimestamp = new Date();
     const updatedInterview = await Interview.findOneAndUpdate(
       { _id: interviewId, user: req.user._id, status: 'in-progress' },
-      { $push: { violations: { type } } },
-      { new: true, select: 'violations' },
+      [
+        {
+          $set: {
+            violations: {
+              $concatArrays: [
+                { $ifNull: ['$violations', []] },
+                [{ _id: new mongoose.Types.ObjectId(), type, timestamp: eventTimestamp }],
+              ],
+            },
+          },
+        },
+        {
+          $set: {
+            status: {
+              $cond: [
+                { $gte: [{ $size: '$violations' }, maxIntegrityViolations] },
+                'terminated_integrity',
+                '$status',
+              ],
+            },
+            endedAt: {
+              $cond: [
+                { $gte: [{ $size: '$violations' }, maxIntegrityViolations] },
+                eventTimestamp,
+                '$endedAt',
+              ],
+            },
+          },
+        },
+      ],
+      { new: true, select: 'violations status' },
     );
     if (!updatedInterview) {
       return res.status(409).json({ message: 'Interview is no longer in progress' });
     }
 
     const violationCount = updatedInterview.violations.length;
+    const terminated = updatedInterview.status === 'terminated_integrity';
 
     res.json({
       violationCount,
-      warning: violationCount >= 3
-        ? 'Multiple violations detected. Please remain in the interview window.'
-        : 'Violation recorded.',
+      status: updatedInterview.status,
+      terminated,
+      warning: terminated
+        ? 'The configured integrity-event limit was reached. The interview has ended.'
+        : `Integrity event recorded (${violationCount}/${maxIntegrityViolations}).`,
     });
   } catch (err) {
     console.error('Failed to record integrity event:', err);
@@ -377,8 +467,8 @@ router.get('/:interviewId/report', protect, aiLimiter, async (req, res) => {
     if (interview.user.toString() !== req.user._id.toString()) {
       return res.status(403).json({ message: 'Not your interview' });
     }
-    if (interview.status !== 'completed') {
-      return res.status(400).json({ message: 'Interview is not completed yet' });
+    if (!['completed', 'terminated_integrity', 'timed_out'].includes(interview.status)) {
+      return res.status(400).json({ message: 'Interview is not finished yet' });
     }
 
     if (interview.evaluation?.evaluatedAt) {
