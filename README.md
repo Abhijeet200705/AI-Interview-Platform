@@ -21,7 +21,13 @@ and review an AI-generated scorecard.
   auto-end threshold and round timer.
 - AI-generated opening questions and answer-aware follow-ups using Groq
   (`openai/gpt-oss-20b`).
-- Duplicate answer-request protection and a server-enforced seven-question cap.
+- Coding interview problems with a Monaco editor, language selection, and a
+  structured AI review of correctness, complexity, edge cases, code style, and
+  the candidate's written explanation. Submitted code is never executed.
+- Five-question aptitude rounds with validated multiple-choice options,
+  deterministic answer scoring, topic breakdowns, and answer explanations.
+- Duplicate answer and coding-submission request protection and a
+  server-enforced seven-question cap for conversational rounds.
 - AI-generated evaluation reports with overall score, criteria, topics,
   strengths, improvements, and a summary.
 - Candidate interview history and a role-protected admin overview.
@@ -40,13 +46,14 @@ and grants browser microphone permission. No camera is requested by the voice
 interview flow. The browser voice adapter is isolated under
 `client/src/services/voice/` so a provider can be replaced later.
 
-The current coding round is a conversational interview round. It does not
-include a code editor or execute candidate code. Voice interviewing, resume
-analysis, and adaptive difficulty are supported in the current flow.
+Coding and aptitude rounds use structured flows. Coding submissions are
+reviewed by the AI model without execution or sandboxing; aptitude answers are
+scored deterministically on the server. Voice interviewing, resume analysis,
+and adaptive difficulty are supported in conversational rounds.
 
 ## Technology
 
-- React, Vite, React Router, and Axios
+- React, Vite, React Router, Axios, and Monaco Editor
 - Node.js and Express
 - MongoDB and Mongoose
 - Groq SDK (`openai/gpt-oss-20b`)
@@ -141,8 +148,9 @@ implementation:
 - Browser integrity events are signals only; tab-switch detection cannot
   prevent leaving the interview or prove that a candidate is not using other
   resources.
-- The coding round currently uses text questions and answers; submitted code
-  is not run or evaluated by a code-execution sandbox.
+- Coding review is an AI reasoning-based assessment, not a compiler or test
+  runner. It may miss bugs or incorrectly assess complexity; submitted code is
+  not run in a sandbox.
 - Microphone and camera checks are optional. Camera preview and the lighting
   estimate run locally in the browser; video is never uploaded or stored.
 - Voice recognition support varies by browser; Chrome and Edge generally have

@@ -8,6 +8,10 @@ export const submitAnswer = (interviewId, questionId, answer, requestId) => {
   return api.post(`/interview/${interviewId}/answer`, { questionId, answer, requestId });
 };
 
+export const submitCodingSolution = (interviewId, submission) => {
+  return api.post(`/interview/${interviewId}/coding-submission`, submission);
+};
+
 export const endInterviewAfterTimeout = (interviewId) => {
   return api.post(`/interview/${interviewId}/timeout`);
 };

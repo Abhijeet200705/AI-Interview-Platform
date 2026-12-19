@@ -4,6 +4,7 @@ import { useSpeechRecognition } from "../hooks/useSpeechRecognition";
 import { useSpeechSynthesis } from "../hooks/useSpeechSynthesis";
 import { useParams, useNavigate, useLocation } from "react-router-dom";
 import { endInterviewAfterTimeout, startInterview, submitAnswer } from "../api/interview";
+import CodingWorkspace from "../components/CodingWorkspace";
 
 function InterviewRoom() {
   const { type } = useParams();
@@ -13,6 +14,9 @@ function InterviewRoom() {
 
   const [interviewId, setInterviewId] = useState(null);
   const [question, setQuestion] = useState(null);
+  const [codingProblem, setCodingProblem] = useState(null);
+  const [aptitudeQuestion, setAptitudeQuestion] = useState(null);
+  const [answerFeedback, setAnswerFeedback] = useState(null);
   const [difficulty, setDifficulty] = useState('easy');
   const [startedAt, setStartedAt] = useState(null);
   const [timeLimitSeconds, setTimeLimitSeconds] = useState(null);
@@ -53,10 +57,10 @@ function InterviewRoom() {
   );
 
   useEffect(() => {
-    if (status === "in-progress" && question?.text && !muted) {
+    if (type !== 'coding' && type !== 'aptitude' && status === "in-progress" && question?.text && !muted) {
       speak(question.text, selectedVoiceURI);
     }
-  }, [question?._id, question?.text, status, muted, selectedVoiceURI, speak]);
+  }, [type, question?._id, question?.text, status, muted, selectedVoiceURI, speak]);
 
   useEffect(() => {
     if (!onboardingComplete) {
@@ -75,6 +79,8 @@ function InterviewRoom() {
         if (!active) return;
         setInterviewId(res.data.interviewId);
         setQuestion(res.data.question);
+        setCodingProblem(res.data.codingProblem || null);
+        setAptitudeQuestion(res.data.aptitudeQuestion || null);
         setDifficulty(res.data.difficulty || 'easy');
         setStartedAt(res.data.startedAt);
         setTimeLimitSeconds(res.data.timeLimitSeconds);
@@ -138,6 +144,7 @@ function InterviewRoom() {
 
     setSubmitting(true);
     setError("");
+    setAnswerFeedback(null);
     cancelSpeech();
     stopRecognition();
 
@@ -171,6 +178,8 @@ function InterviewRoom() {
       } else {
         submissionRef.current = null;
         setQuestion(res.data.question);
+        setAptitudeQuestion(res.data.aptitudeQuestion || null);
+        setAnswerFeedback(res.data.answerFeedback || null);
         setDifficulty(res.data.difficulty || difficulty);
         setWarning(res.data.warning || "");
         setAnswer("");
@@ -227,6 +236,27 @@ function InterviewRoom() {
     );
   }
 
+  if (type === 'coding' && codingProblem) {
+    return (
+      <CodingWorkspace
+        interviewId={interviewId}
+        problem={codingProblem}
+        difficulty={difficulty}
+        remainingSeconds={remainingSeconds}
+        isFullscreen={isFullscreen}
+        violationCount={violationCount}
+        lastWarning={lastWarning}
+        monitorError={monitorError}
+        timeoutError={error}
+        onRetryTimeout={() => {
+          timeoutRequestRef.current = false;
+          endForTimeout();
+        }}
+        onComplete={() => setStatus('completed')}
+      />
+    );
+  }
+
   return (
     <div style={{ maxWidth: 700, margin: "60px auto" }}>
       {violationCount > 0 && (
@@ -244,7 +274,7 @@ function InterviewRoom() {
       {monitorError && <p role="alert" style={{ color: 'red', marginBottom: 16 }}>{monitorError}</p>}
       {warning && <p role="status" style={{ color: '#8a5a00' }}>{warning}</p>}
 
-      <section className="voice-controls" aria-label="Voice interview controls">
+      {type !== 'aptitude' && <section className="voice-controls" aria-label="Voice interview controls">
         <p className="voice-status" aria-live="polite">
           AI Interviewer: {submitting ? "Thinking" : listening ? "Listening" : isSpeaking ? "Speaking" : "Ready"}
         </p>
@@ -310,7 +340,7 @@ function InterviewRoom() {
         ) : <p>Voice input is not supported in this browser; type your answer below.</p>}
         {speechError && <p role="alert" style={{ color: 'crimson' }}>{speechError}</p>}
         {recognitionError && <p role="alert" style={{ color: 'crimson' }}>{recognitionError}</p>}
-      </section>
+      </section>}
 
       {!isFullscreen && (
         <button
@@ -347,17 +377,42 @@ function InterviewRoom() {
       )}
       <p style={{ fontSize: "18px", marginTop: "16px" }}>{question?.text}</p>
 
+      {type === 'aptitude' && answerFeedback && (
+        <p role="status">
+          {answerFeedback.correct ? 'Correct.' : `Not quite. Correct answer: ${answerFeedback.correctOption}.`}
+          {' '}{answerFeedback.explanation}
+        </p>
+      )}
       <form onSubmit={handleSubmit} style={{ marginTop: "24px" }}>
-        <textarea
-          value={answer}
-          onChange={(e) => setAnswer(e.target.value)}
-          rows={6}
-          maxLength={5000}
-          style={{ width: "100%" }}
-          placeholder="Type your answer here..."
-          disabled={submitting}
-          required
-        />
+        {type === 'aptitude' && aptitudeQuestion ? (
+          <fieldset disabled={submitting} style={{ border: 0, padding: 0 }}>
+            <legend>Select one answer</legend>
+            {aptitudeQuestion.options.map((option, index) => (
+              <label key={`${index}-${option}`} style={{ display: 'block', margin: '10px 0' }}>
+                <input
+                  type="radio"
+                  name="aptitude-answer"
+                  value={index}
+                  checked={answer === String(index)}
+                  onChange={(event) => setAnswer(event.target.value)}
+                  required
+                />
+                {' '}{option}
+              </label>
+            ))}
+          </fieldset>
+        ) : (
+          <textarea
+            value={answer}
+            onChange={(e) => setAnswer(e.target.value)}
+            rows={6}
+            maxLength={5000}
+            style={{ width: "100%" }}
+            placeholder="Type your answer here..."
+            disabled={submitting}
+            required
+          />
+        )}
         {error && <p style={{ color: "red" }}>{error}</p>}
         <button
           type="submit"

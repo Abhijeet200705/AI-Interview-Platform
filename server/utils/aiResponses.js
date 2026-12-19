@@ -149,4 +149,124 @@ function parseResumeSummary(response) {
   };
 }
 
-module.exports = { parseFollowUpDecision, parseEvaluation, parseResumeSummary };
+function hasOnlyKeys(value, keys) {
+  return value &&
+    typeof value === 'object' &&
+    !Array.isArray(value) &&
+    Object.keys(value).length === keys.length &&
+    Object.keys(value).every((key) => keys.includes(key));
+}
+
+function isText(value, maxLength) {
+  return typeof value === 'string' && value.trim().length > 0 && value.length <= maxLength;
+}
+
+function parseCodingProblem(response) {
+  const problem = parseJsonResponse(response);
+  const validExamples = (value) =>
+    Array.isArray(value) &&
+    value.length >= 1 &&
+    value.length <= 3 &&
+    value.every((example) =>
+      hasOnlyKeys(example, ['input', 'output', 'explanation']) &&
+      isText(example.input, 1000) &&
+      isText(example.output, 1000) &&
+      isText(example.explanation, 1000),
+    );
+
+  if (
+    !hasOnlyKeys(problem, ['title', 'statement', 'constraints', 'examples']) ||
+    !isText(problem.title, 150) ||
+    !isText(problem.statement, 5000) ||
+    !Array.isArray(problem.constraints) ||
+    problem.constraints.length > 12 ||
+    !problem.constraints.every((constraint) => isText(constraint, 500)) ||
+    !validExamples(problem.examples)
+  ) {
+    throw new Error('AI returned an invalid coding problem');
+  }
+
+  return {
+    title: problem.title.trim(),
+    statement: problem.statement.trim(),
+    constraints: problem.constraints.map((constraint) => constraint.trim()),
+    examples: problem.examples.map((example) => ({
+      input: example.input.trim(),
+      output: example.output.trim(),
+      explanation: example.explanation.trim(),
+    })),
+  };
+}
+
+function parseCodingReview(response) {
+  const review = parseJsonResponse(response);
+  const categories = ['correctness', 'complexity', 'edgeCases', 'style', 'explanation'];
+  const validCategory = (value) =>
+    hasOnlyKeys(value, ['score', 'feedback']) &&
+    Number.isFinite(value.score) &&
+    value.score >= 0 &&
+    value.score <= 100 &&
+    isText(value.feedback, 2000);
+
+  if (
+    !hasOnlyKeys(review, ['overallScore', ...categories, 'summary']) ||
+    !Number.isFinite(review.overallScore) ||
+    review.overallScore < 0 ||
+    review.overallScore > 100 ||
+    !categories.every((category) => validCategory(review[category])) ||
+    !isText(review.summary, 3000)
+  ) {
+    throw new Error('AI returned an invalid coding review');
+  }
+
+  return {
+    overallScore: review.overallScore,
+    ...Object.fromEntries(categories.map((category) => [
+      category,
+      { score: review[category].score, feedback: review[category].feedback.trim() },
+    ])),
+    summary: review.summary.trim(),
+  };
+}
+
+function parseAptitudeSet(response, expectedCount = 5) {
+  const set = parseJsonResponse(response);
+  const validQuestion = (question) =>
+    hasOnlyKeys(question, ['question', 'options', 'correctIndex', 'explanation', 'topic']) &&
+    isText(question.question, 1000) &&
+    Array.isArray(question.options) &&
+    question.options.length === 4 &&
+    question.options.every((option) => isText(option, 500)) &&
+    new Set(question.options.map((option) => option.trim().toLowerCase())).size === 4 &&
+    Number.isInteger(question.correctIndex) &&
+    question.correctIndex >= 0 &&
+    question.correctIndex < 4 &&
+    isText(question.explanation, 1500) &&
+    isText(question.topic, 100);
+
+  if (
+    !hasOnlyKeys(set, ['questions']) ||
+    !Array.isArray(set.questions) ||
+    set.questions.length !== expectedCount ||
+    !set.questions.every(validQuestion)
+  ) {
+    throw new Error('AI returned an invalid aptitude question set');
+  }
+
+  return set.questions.map((question) => ({
+    question: question.question.trim(),
+    options: question.options.map((option) => option.trim()),
+    correctIndex: question.correctIndex,
+    explanation: question.explanation.trim(),
+    topic: question.topic.trim(),
+  }));
+}
+
+module.exports = {
+  parseFollowUpDecision,
+  parseEvaluation,
+  parseResumeSummary,
+  parseCodingProblem,
+  parseCodingReview,
+  parseAptitudeSet,
+};
