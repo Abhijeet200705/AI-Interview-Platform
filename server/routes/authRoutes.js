@@ -54,6 +54,7 @@ router.post('/register', validateBody(registerSchema), async (req, res) => {
         skills: user.skills,
         experience: user.experience,
         preferredJobRole: user.preferredJobRole,
+        resumeSummary: user.resumeSummary || null,
       },
     });
   } catch (err) {
@@ -89,6 +90,7 @@ router.post('/login', validateBody(loginSchema), async (req, res) => {
         skills: user.skills,
         experience: user.experience,
         preferredJobRole: user.preferredJobRole,
+        resumeSummary: user.resumeSummary || null,
       },
     });
   } catch (err) {

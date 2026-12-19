@@ -8,6 +8,9 @@ and review an AI-generated scorecard.
 
 - Candidate registration and login with JWT authentication and bcrypt-hashed passwords.
 - Candidate profiles with preferred role, skills, and experience.
+- PDF resume upload (5 MB maximum), text extraction, and validated AI summary.
+- Resume-aware opening questions and follow-ups based on extracted skills,
+  projects, and experience.
 - AI-generated opening questions and answer-aware follow-ups using Groq
   (`openai/gpt-oss-20b`).
 - Duplicate answer-request protection and a server-enforced seven-question cap.
@@ -20,7 +23,9 @@ and review an AI-generated scorecard.
 
 Integrity monitoring detects and records selected browser events; it cannot
 prevent a candidate from leaving the page or guarantee that other resources
-are not being used.
+are not being used. Uploaded PDF files are processed in memory and are not
+stored as files; extracted resume text and its validated summary are stored in
+MongoDB. Raw extracted text is excluded from normal user queries.
 
 The current coding round is a conversational interview round. It does not
 include a code editor or execute candidate code. Voice interviewing, resume
@@ -113,7 +118,6 @@ a valid Groq API key.
 The following larger product capabilities are not part of the current
 implementation:
 
-- Resume upload, PDF text extraction, and resume-aware interviews.
 - Adaptive difficulty based on candidate answers.
 - Voice interviewing with browser speech APIs and interruption handling.
 - Consent-based microphone/camera checks and a pre-interview onboarding flow.
@@ -132,3 +136,5 @@ implementation:
 - Voice features are not implemented yet.
 - End-to-end behavior depends on MongoDB connectivity and the availability of
   the Groq service.
+- Resume parsing currently requires selectable PDF text; scanned PDFs are not
+  OCR-processed. Extracted text is capped at 50,000 characters for analysis.

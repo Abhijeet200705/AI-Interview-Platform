@@ -1,6 +1,6 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { parseEvaluation, parseFollowUpDecision } = require('./aiResponses');
+const { parseEvaluation, parseFollowUpDecision, parseResumeSummary } = require('./aiResponses');
 
 test('parses a fenced follow-up response', () => {
   assert.deepEqual(
@@ -24,6 +24,26 @@ test('parses a valid evaluation and rejects out-of-range scores', () => {
     strengths: ['Clear reasoning'],
     improvements: ['More detail'],
     summary: 'Good interview.',
+  });
+
+  test('parses a structured resume summary and rejects unexpected fields', () => {
+    const summary = {
+      skills: [' React '],
+      projects: [{ name: 'Portfolio', description: 'Built a portfolio site.', technologies: ['React'] }],
+      experience: [{ title: 'Developer Intern', company: 'Example Co.', dates: '2024', description: 'Built features.' }],
+      education: [{ degree: 'BSc', institution: 'Example University', year: '2025' }],
+    };
+
+    assert.deepEqual(parseResumeSummary(JSON.stringify(summary)), {
+      skills: ['React'],
+      projects: [{ name: 'Portfolio', description: 'Built a portfolio site.', technologies: ['React'] }],
+      experience: [{ title: 'Developer Intern', company: 'Example Co.', dates: '2024', description: 'Built features.' }],
+      education: [{ degree: 'BSc', institution: 'Example University', year: '2025' }],
+    });
+    assert.throws(
+      () => parseResumeSummary(JSON.stringify({ ...summary, admin: true })),
+      /invalid resume summary/,
+    );
   });
 
   assert.deepEqual(

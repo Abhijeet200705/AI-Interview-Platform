@@ -1,15 +1,20 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useAuth } from '../context/useAuth';
 import { useNavigate } from 'react-router-dom';
-import { getAdminOverview, getInterviewHistory } from '../api/interview';
+import { getAdminOverview, getInterviewHistory, uploadResume } from '../api/interview';
 
 function Dashboard() {
-  const { user, logout } = useAuth();
+  const { user, logout, updateUser } = useAuth();
   const navigate = useNavigate();
   const [interviews, setInterviews] = useState([]);
   const [overview, setOverview] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+  const [resumeFile, setResumeFile] = useState(null);
+  const [resumeUploading, setResumeUploading] = useState(false);
+  const [resumeError, setResumeError] = useState('');
+  const [resumeMessage, setResumeMessage] = useState('');
+  const resumeInputRef = useRef(null);
 
   useEffect(() => {
     let active = true;
@@ -38,6 +43,36 @@ function Dashboard() {
     };
   }, [user?.role]);
 
+  const handleResumeUpload = async (e) => {
+    e.preventDefault();
+    if (!resumeFile) {
+      setResumeError('Choose a PDF resume first.');
+      return;
+    }
+
+    setResumeUploading(true);
+    setResumeError('');
+    setResumeMessage('');
+    const formData = new FormData();
+    formData.append('resume', resumeFile);
+
+    try {
+      const response = await uploadResume(formData);
+      updateUser({ resumeSummary: response.data.resumeSummary });
+      setResumeFile(null);
+      if (resumeInputRef.current) resumeInputRef.current.value = '';
+      setResumeMessage(
+        response.data.textTruncated
+          ? 'Resume analyzed. The extracted text was shortened to fit the analysis limit.'
+          : 'Resume analyzed and saved to your profile.',
+      );
+    } catch (err) {
+      setResumeError(err.response?.data?.message || 'Resume upload failed. Try again.');
+    } finally {
+      setResumeUploading(false);
+    }
+  };
+
   const formatDate = (date) => new Date(date).toLocaleString();
 
   return (
@@ -58,6 +93,24 @@ function Dashboard() {
         <button onClick={() => navigate('/interview-select')} style={{ marginTop: 12 }}>
           Start an Interview
         </button>
+        <form onSubmit={handleResumeUpload} style={{ marginTop: 24 }}>
+          <h3>Resume analysis</h3>
+          <p>Upload a PDF (5 MB maximum) to tailor interview questions to your experience.</p>
+          <label htmlFor="resume-upload">Resume PDF</label>
+          <input
+            id="resume-upload"
+            ref={resumeInputRef}
+            type="file"
+            accept=".pdf,application/pdf"
+            onChange={(e) => setResumeFile(e.target.files?.[0] || null)}
+            disabled={resumeUploading}
+          />
+          {resumeError && <p role="alert" style={{ color: 'crimson' }}>{resumeError}</p>}
+          {resumeMessage && <p role="status">{resumeMessage}</p>}
+          <button type="submit" disabled={resumeUploading || !resumeFile}>
+            {resumeUploading ? 'Analyzing resume...' : 'Upload and analyze'}
+          </button>
+        </form>
       </section>
 
       {user?.role === 'admin' && (

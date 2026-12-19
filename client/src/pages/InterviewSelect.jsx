@@ -19,6 +19,18 @@ function InterviewSelect() {
   return (
     <div style={{ maxWidth: 700, margin: '60px auto' }}>
       <h2>Hi {user?.name}, choose your interview round</h2>
+      <section style={{ border: '1px solid #ccc', borderRadius: '8px', padding: '16px', marginTop: '24px' }}>
+        <h3>Resume analysis</h3>
+        {user?.resumeSummary ? (
+          <>
+            <p>Resume analyzed and ready. Interview questions will be tailored using your resume.</p>
+            <p>Skills extracted: {user.resumeSummary.skills?.join(', ') || 'None found'}</p>
+            <p>Projects indexed: {user.resumeSummary.projects?.length || 0}</p>
+          </>
+        ) : (
+          <p>No analyzed resume yet. You can upload one from your dashboard; interviews will still work without it.</p>
+        )}
+      </section>
       <div style={{ display: 'grid', gap: '16px', marginTop: '24px' }}>
         {INTERVIEW_TYPES.map((type) => (
           <div

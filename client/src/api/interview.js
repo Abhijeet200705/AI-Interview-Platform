@@ -15,3 +15,5 @@ export const getReport = (interviewId) => {
 export const getInterviewHistory = () => api.get('/interview/history');
 
 export const getAdminOverview = () => api.get('/interview/admin/overview');
+
+export const uploadResume = (formData) => api.post('/profile/resume', formData);

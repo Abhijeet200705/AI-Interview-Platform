@@ -78,4 +78,72 @@ function parseEvaluation(response) {
   };
 }
 
-module.exports = { parseFollowUpDecision, parseEvaluation };
+function parseResumeSummary(response) {
+  const summary = parseJsonResponse(response);
+  const hasOnlyKeys = (value, keys) =>
+    value && typeof value === 'object' && !Array.isArray(value) &&
+    Object.keys(value).every((key) => keys.includes(key)) &&
+    keys.every((key) => Object.prototype.hasOwnProperty.call(value, key));
+  const validText = (value, maxLength, allowEmpty = false) =>
+    typeof value === 'string' &&
+    value.length <= maxLength &&
+    (allowEmpty || Boolean(value.trim()));
+  const validStringList = (value, maxItems = 50, maxLength = 100) =>
+    Array.isArray(value) &&
+    value.length <= maxItems &&
+    value.every((item) => validText(item, maxLength));
+  const validProjects = (value) =>
+    Array.isArray(value) && value.length <= 20 && value.every((project) =>
+      hasOnlyKeys(project, ['name', 'description', 'technologies']) &&
+      validText(project.name, 150) &&
+      validText(project.description, 1000) &&
+      validStringList(project.technologies, 20, 100),
+    );
+  const validExperience = (value) =>
+    Array.isArray(value) && value.length <= 20 && value.every((item) =>
+      hasOnlyKeys(item, ['title', 'company', 'dates', 'description']) &&
+      validText(item.title, 150) &&
+      validText(item.company, 150, true) &&
+      validText(item.dates, 100, true) &&
+      validText(item.description, 1000),
+    );
+  const validEducation = (value) =>
+    Array.isArray(value) && value.length <= 20 && value.every((item) =>
+      hasOnlyKeys(item, ['degree', 'institution', 'year']) &&
+      validText(item.degree, 200) &&
+      validText(item.institution, 200, true) &&
+      validText(item.year, 100, true),
+    );
+
+  if (
+    !hasOnlyKeys(summary, ['skills', 'projects', 'experience', 'education']) ||
+    !validStringList(summary.skills) ||
+    !validProjects(summary.projects) ||
+    !validExperience(summary.experience) ||
+    !validEducation(summary.education)
+  ) {
+    throw new Error('AI returned an invalid resume summary');
+  }
+
+  return {
+    skills: summary.skills.map((skill) => skill.trim()),
+    projects: summary.projects.map((project) => ({
+      name: project.name.trim(),
+      description: project.description.trim(),
+      technologies: project.technologies.map((technology) => technology.trim()),
+    })),
+    experience: summary.experience.map((item) => ({
+      title: item.title.trim(),
+      company: item.company.trim(),
+      dates: item.dates.trim(),
+      description: item.description.trim(),
+    })),
+    education: summary.education.map((item) => ({
+      degree: item.degree.trim(),
+      institution: item.institution.trim(),
+      year: item.year.trim(),
+    })),
+  };
+}
+
+module.exports = { parseFollowUpDecision, parseEvaluation, parseResumeSummary };

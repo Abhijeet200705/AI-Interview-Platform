@@ -1,6 +1,5 @@
 const express = require('express');
 const mongoose = require('mongoose');
-const { rateLimit } = require('express-rate-limit');
 const { z } = require('zod');
 const Interview = require('../models/Interview');
 const User = require('../models/User');
@@ -9,16 +8,9 @@ const { buildFirstQuestionPrompt, buildFollowUpPrompt, buildEvaluationPrompt } =
 const { parseEvaluation, parseFollowUpDecision } = require('../utils/aiResponses');
 const { protect, adminOnly } = require('../middleware/authMiddleware');
 const validateBody = require('../middleware/validateBody');
+const aiLimiter = require('../middleware/aiRateLimit');
 
 const router = express.Router();
-
-const aiLimiter = rateLimit({
-  windowMs: 15 * 60 * 1000,
-  limit: 30,
-  standardHeaders: 'draft-8',
-  legacyHeaders: false,
-  message: { message: 'Too many AI requests. Please try again later.' },
-});
 
 const startSchema = z.object({
   type: z.enum(['technical', 'hr', 'aptitude', 'coding']),
@@ -127,6 +119,7 @@ router.post('/start', protect, aiLimiter, validateBody(startSchema), async (req,
       skills: user.skills,
       preferredJobRole: user.preferredJobRole,
       experience: user.experience,
+      resumeSummary: user.resumeSummary,
     });
 
     let questionText;
@@ -236,6 +229,7 @@ router.post('/:interviewId/answer', protect, aiLimiter, validateBody(answerSchem
         candidateAnswer: answer,
         skills: user?.skills,
         preferredJobRole: user?.preferredJobRole,
+        resumeSummary: user?.resumeSummary,
       });
 
       let rawResponse;
