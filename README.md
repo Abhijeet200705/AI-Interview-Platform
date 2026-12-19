@@ -8,6 +8,8 @@ and review an AI-generated scorecard.
 
 - Candidate registration and login with JWT authentication and bcrypt-hashed passwords.
 - Candidate profiles with preferred role, skills, and experience.
+- A public landing page and a dashboard hub for starting interview rounds,
+  reviewing reports, updating profile details, and analyzing a resume.
 - PDF resume upload (5 MB maximum), text extraction, and validated AI summary.
 - Resume-aware opening questions and follow-ups based on extracted skills,
   projects, and experience.
@@ -89,17 +91,28 @@ Copy `client/.env.example` to `client/.env` if the API is not at the default
 `http://localhost:5000/api`, then set `VITE_API_BASE_URL` to the API base URL.
 Do not commit `.env` files or real credentials.
 
-### 3. Start the API and frontend together
+### 3. Start the API and frontend
 
-From the repository root, run:
+Open two terminals from the repository root.
+
+In the first terminal:
 
 ```powershell
+cd server
 npm run dev
 ```
 
-This starts the API and frontend together. Open the Vite URL (normally
-`http://localhost:5173`); the API runs at `http://localhost:5000`. Stop both
-servers with **Ctrl+C** in that terminal.
+In the second terminal:
+
+```powershell
+cd client
+npm run dev
+```
+
+The client opens `http://localhost:5173` in Google Chrome. The API runs at
+`http://localhost:5000`. Stop each server with **Ctrl+C** in its own terminal.
+Alternatively, run `npm run dev` from the repository root to start both apps
+together.
 
 For troubleshooting, the API needs a reachable MongoDB URI for sign-in and
 interview data. AI interview features also require a valid Groq API key.
@@ -136,7 +149,6 @@ a valid Groq API key.
 The following larger product capabilities are not part of the current
 implementation:
 
-- A real coding editor and structured aptitude questions.
 - Expanded scorecards, downloadable reports, dashboard filters/trends, and
   paginated admin analytics.
 

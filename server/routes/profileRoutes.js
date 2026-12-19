@@ -8,10 +8,19 @@ const aiLimiter = require('../middleware/aiRateLimit');
 const { buildResumeSummaryPrompt } = require('../utils/InterviewPrompts');
 const { parseResumeSummary } = require('../utils/aiResponses');
 const User = require('../models/User');
+const { z } = require('zod');
+const validateBody = require('../middleware/validateBody');
 
 const router = express.Router();
 const MAX_RESUME_SIZE = 5 * 1024 * 1024;
 const MAX_RESUME_TEXT_LENGTH = 50000;
+
+const profileSchema = z.object({
+  name: z.string().trim().min(1, 'Name is required').max(100),
+  skills: z.array(z.string().trim().min(1).max(100)).max(30),
+  experience: z.string().trim().max(500),
+  preferredJobRole: z.string().trim().max(100),
+}).strict();
 
 const upload = multer({
   storage: multer.memoryStorage(),
@@ -36,6 +45,29 @@ function receiveResume(req, res, next) {
     return res.status(400).json({ message: err.message });
   });
 }
+
+router.put('/', protect, validateBody(profileSchema), async (req, res) => {
+  try {
+    const user = await User.findByIdAndUpdate(
+      req.user._id,
+      {
+        $set: {
+          name: req.body.name,
+          skills: req.body.skills,
+          experience: req.body.experience,
+          preferredJobRole: req.body.preferredJobRole,
+        },
+      },
+      { new: true, runValidators: true },
+    ).select('name email role skills experience preferredJobRole resumeSummary');
+
+    if (!user) return res.status(404).json({ message: 'User not found' });
+    return res.json({ user });
+  } catch (err) {
+    console.error('Profile update failed:', err);
+    return res.status(500).json({ message: 'Profile update failed. Please try again.' });
+  }
+});
 
 router.post('/resume', protect, aiLimiter, receiveResume, async (req, res) => {
   try {

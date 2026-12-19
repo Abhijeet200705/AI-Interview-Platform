@@ -160,7 +160,7 @@ function InterviewOnboarding() {
   };
 
   return (
-    <div style={{ maxWidth: 760, margin: '48px auto', padding: '0 20px' }}>
+    <div className="page-container interview-onboarding-page" style={{ maxWidth: 760, margin: '48px auto', padding: '0 20px' }}>
       <h2>Before your {type} interview</h2>
       <p>Step {step + 1} of {STEPS.length}: {STEPS[step]}</p>
       <div className="onboarding-progress" aria-label={`Step ${step + 1} of ${STEPS.length}`}>

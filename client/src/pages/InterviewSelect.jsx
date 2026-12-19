@@ -17,9 +17,11 @@ function InterviewSelect() {
   };
 
   return (
-    <div style={{ maxWidth: 700, margin: '60px auto' }}>
-      <h2>Hi {user?.name}, choose your interview round</h2>
-      <section style={{ border: '1px solid #ccc', borderRadius: '8px', padding: '16px', marginTop: '24px' }}>
+    <div className="page-container interview-select-page">
+      <span className="eyebrow">CHOOSE YOUR NEXT PRACTICE ROUND</span>
+      <h1>Hi {user?.name}, what would you like to practice?</h1>
+      <p className="page-intro">Choose a round to get started. Your profile helps tailor questions to your goals.</p>
+      <section className="resume-readiness">
         <h3>Resume analysis</h3>
         {user?.resumeSummary ? (
           <>
@@ -31,16 +33,16 @@ function InterviewSelect() {
           <p>No analyzed resume yet. You can upload one from your dashboard; interviews will still work without it.</p>
         )}
       </section>
-      <div style={{ display: 'grid', gap: '16px', marginTop: '24px' }}>
+      <div className="interview-options-grid">
         {INTERVIEW_TYPES.map((type) => (
-          <div
+          <article
             key={type.id}
-            style={{ border: '1px solid #ccc', borderRadius: '8px', padding: '16px' }}
+            className="interview-option-card"
           >
             <h3>{type.label}</h3>
             <p>{type.description}</p>
-            <button onClick={() => handleSelect(type.id)}>Start {type.label}</button>
-          </div>
+            <button className="button button-outline" onClick={() => handleSelect(type.id)}>Start {type.label} <span aria-hidden="true">→</span></button>
+          </article>
         ))}
       </div>
     </div>

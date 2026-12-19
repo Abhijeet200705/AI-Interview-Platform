@@ -20,42 +20,52 @@ function Login() {
       await login(email, password);
       navigate('/dashboard');
     } catch (err) {
-      setError(err.response?.data?.message || 'Something went wrong');
+      setError(err.response?.data?.message || 'We couldn’t sign you in. Check your connection and try again.');
     } finally {
       setLoading(false);
     }
   };
 
   return (
-    <div style={{ maxWidth: 400, margin: '60px auto' }}>
-      <h2>Login</h2>
-      <form onSubmit={handleSubmit}>
-        <div>
-          <label>Email</label>
+    <div className="auth-page">
+      <div className="auth-card">
+        <span className="eyebrow">WELCOME BACK</span>
+        <h1>Log in</h1>
+        <p className="auth-description">Continue building confidence for your next interview.</p>
+        <form className="auth-form" onSubmit={handleSubmit}>
+        <div className="form-field">
+          <label htmlFor="login-email">Email</label>
           <input
+            id="login-email"
             type="email"
             value={email}
             onChange={(e) => setEmail(e.target.value)}
+            autoComplete="email"
+            maxLength={254}
             required
           />
         </div>
-        <div>
-          <label>Password</label>
+        <div className="form-field">
+          <label htmlFor="login-password">Password</label>
           <input
+            id="login-password"
             type="password"
             value={password}
             onChange={(e) => setPassword(e.target.value)}
+            autoComplete="current-password"
+            maxLength={128}
             required
           />
         </div>
-        {error && <p style={{ color: 'red' }}>{error}</p>}
-        <button type="submit" disabled={loading}>
+        {error && <p className="form-error" role="alert">{error}</p>}
+        <button className="button auth-submit" type="submit" disabled={loading}>
           {loading ? 'Logging in...' : 'Login'}
         </button>
-      </form>
-      <p>
-        Don't have an account? <Link to="/register">Register</Link>
-      </p>
+        </form>
+        <p className="auth-switch">
+          Don’t have an account? <Link to="/register">Create one</Link>
+        </p>
+      </div>
     </div>
   );
 }

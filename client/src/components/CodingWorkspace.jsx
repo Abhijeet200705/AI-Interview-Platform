@@ -64,7 +64,7 @@ function CodingWorkspace({
   };
 
   return (
-    <div style={{ maxWidth: 1000, margin: '40px auto', padding: '0 16px' }}>
+    <div className="page-container coding-workspace" style={{ maxWidth: 1000, margin: '40px auto', padding: '0 16px' }}>
       {violationCount > 0 && (
         <p role="status" style={{ background: '#fee', border: '1px solid red', padding: 8 }}>
           {lastWarning} (Violations: {violationCount})
