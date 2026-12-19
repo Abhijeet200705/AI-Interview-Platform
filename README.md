@@ -13,6 +13,8 @@ and review an AI-generated scorecard.
   projects, and experience.
 - Experience-based starting difficulty that adapts after consecutive strong
   or weak answers.
+- Browser speech playback for interviewer questions and optional voice
+  transcription with an editable transcript.
 - AI-generated opening questions and answer-aware follow-ups using Groq
   (`openai/gpt-oss-20b`).
 - Duplicate answer-request protection and a server-enforced seven-question cap.
@@ -28,11 +30,14 @@ prevent a candidate from leaving the page or guarantee that other resources
 are not being used. Uploaded PDF files are processed in memory and are not
 stored as files; extracted resume text and its validated summary are stored in
 MongoDB. Raw extracted text is excluded from normal user queries.
+Voice recognition starts only after the candidate selects **Answer by voice**
+and grants browser microphone permission. No camera is requested by the voice
+interview flow. The browser voice adapter is isolated under
+`client/src/services/voice/` so a provider can be replaced later.
 
 The current coding round is a conversational interview round. It does not
 include a code editor or execute candidate code. Voice interviewing, resume
-analysis, adaptive difficulty, and proctoring-style onboarding are not yet
-implemented.
+analysis, and adaptive difficulty are supported in the current flow.
 
 ## Technology
 
@@ -120,7 +125,6 @@ a valid Groq API key.
 The following larger product capabilities are not part of the current
 implementation:
 
-- Voice interviewing with browser speech APIs and interruption handling.
 - Consent-based microphone/camera checks and a pre-interview onboarding flow.
 - Configurable integrity policy, violation timeline, and interview timer.
 - A real coding editor and structured aptitude questions.
@@ -134,7 +138,10 @@ implementation:
   resources.
 - The coding round currently uses text questions and answers; submitted code
   is not run or evaluated by a code-execution sandbox.
-- Voice features are not implemented yet.
+- Voice recognition support varies by browser; Chrome and Edge generally have
+  the broadest Web Speech API support. Browser speech recognition may use
+  browser-vendor services. No paid speech provider is configured. If a browser
+  does not support speech recognition, candidates can still type answers.
 - Adaptive answer scores are AI-generated estimates and may be subjective.
 - End-to-end behavior depends on MongoDB connectivity and the availability of
   the Groq service.

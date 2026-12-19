@@ -34,6 +34,15 @@ textarea {
   font: inherit;
 }
 
+select {
+  min-height: 42px;
+  padding: 8px 12px;
+  border: 1px solid #d5ddeb;
+  border-radius: 10px;
+  background: #fbfcff;
+  color: #172033;
+}
+
 #root {
   width: min(1126px, 100%);
   min-height: 100vh;
@@ -178,9 +187,87 @@ ul {
   line-height: 1.7;
 }
 
+.voice-controls {
+  display: grid;
+  gap: 12px;
+  margin: 20px 0;
+  padding: 16px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: #f8faff;
+}
+
+.voice-status {
+  margin: 0;
+  color: #34405a;
+  font-weight: 650;
+}
+
+.voice-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.voice-actions select {
+  max-width: 100%;
+}
+
+.voice-actions p {
+  flex-basis: 100%;
+  margin: 0;
+}
+
+.interim-transcript {
+  color: #7b8498;
+  font-style: italic;
+}
+
+.voice-waveform {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  height: 24px;
+}
+
+.voice-waveform span {
+  width: 4px;
+  height: 6px;
+  border-radius: 4px;
+  background: #a5aed0;
+}
+
+.voice-waveform-active span {
+  animation: voice-wave 750ms ease-in-out infinite alternate;
+  background: var(--primary);
+}
+
+.voice-waveform-active span:nth-child(2),
+.voice-waveform-active span:nth-child(4) {
+  animation-delay: 180ms;
+}
+
+.voice-waveform-active span:nth-child(3) {
+  animation-delay: 360ms;
+}
+
+@keyframes voice-wave {
+  to {
+    height: 22px;
+  }
+}
+
 @media (max-width: 640px) {
   #root {
     padding: 18px 12px;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .voice-waveform-active span {
+      animation: none;
+      height: 14px;
+    }
   }
 
   #root > div {
