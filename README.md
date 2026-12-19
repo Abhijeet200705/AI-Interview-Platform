@@ -63,11 +63,12 @@ and adaptive difficulty are supported in conversational rounds.
 
 ### 1. Install dependencies
 
+From the repository root:
+
 ```powershell
-cd server
 npm install
-cd ..\client
-npm install
+npm install --prefix server
+npm install --prefix client
 ```
 
 ### 2. Configure environment variables
@@ -88,24 +89,20 @@ Copy `client/.env.example` to `client/.env` if the API is not at the default
 `http://localhost:5000/api`, then set `VITE_API_BASE_URL` to the API base URL.
 Do not commit `.env` files or real credentials.
 
-### 3. Start the API and frontend
+### 3. Start the API and frontend together
 
-In one terminal:
+From the repository root, run:
 
 ```powershell
-cd server
 npm run dev
 ```
 
-In another terminal:
+This starts the API and frontend together. Open the Vite URL (normally
+`http://localhost:5173`); the API runs at `http://localhost:5000`. Stop both
+servers with **Ctrl+C** in that terminal.
 
-```powershell
-cd client
-npm run dev
-```
-
-The API listens on port `5000` by default. Vite prints the frontend URL when
-it starts.
+For troubleshooting, the API needs a reachable MongoDB URI for sign-in and
+interview data. AI interview features also require a valid Groq API key.
 
 ## Admin access
 
