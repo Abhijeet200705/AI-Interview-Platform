@@ -11,6 +11,8 @@ and review an AI-generated scorecard.
 - PDF resume upload (5 MB maximum), text extraction, and validated AI summary.
 - Resume-aware opening questions and follow-ups based on extracted skills,
   projects, and experience.
+- Experience-based starting difficulty that adapts after consecutive strong
+  or weak answers.
 - AI-generated opening questions and answer-aware follow-ups using Groq
   (`openai/gpt-oss-20b`).
 - Duplicate answer-request protection and a server-enforced seven-question cap.
@@ -118,7 +120,6 @@ a valid Groq API key.
 The following larger product capabilities are not part of the current
 implementation:
 
-- Adaptive difficulty based on candidate answers.
 - Voice interviewing with browser speech APIs and interruption handling.
 - Consent-based microphone/camera checks and a pre-interview onboarding flow.
 - Configurable integrity policy, violation timeline, and interview timer.
@@ -134,6 +135,7 @@ implementation:
 - The coding round currently uses text questions and answers; submitted code
   is not run or evaluated by a code-execution sandbox.
 - Voice features are not implemented yet.
+- Adaptive answer scores are AI-generated estimates and may be subjective.
 - End-to-end behavior depends on MongoDB connectivity and the availability of
   the Groq service.
 - Resume parsing currently requires selectable PDF text; scanned PDFs are not

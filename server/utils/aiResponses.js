@@ -24,13 +24,16 @@ function parseFollowUpDecision(response) {
     typeof decision !== 'object' ||
     Array.isArray(decision) ||
     !actions.includes(decision.action) ||
+    !Number.isInteger(decision.score) ||
+    decision.score < 1 ||
+    decision.score > 10 ||
     typeof decision.question !== 'string' ||
     (decision.action !== 'end_round' && !decision.question.trim())
   ) {
     throw new Error('AI returned an invalid interview decision');
   }
 
-  return { action: decision.action, question: decision.question.trim() };
+  return { action: decision.action, question: decision.question.trim(), score: decision.score };
 }
 
 function parseEvaluation(response) {

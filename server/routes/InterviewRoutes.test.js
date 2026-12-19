@@ -20,6 +20,9 @@ test('answer requests enforce ownership and return a cached result for duplicate
     user: candidateId,
     type: 'technical',
     status: 'in-progress',
+    difficulty: 'easy',
+    strongAnswerStreak: 0,
+    weakAnswerStreak: 0,
     questions: [{ _id: questionId, text: 'Explain a design choice.' }],
     violations: [],
     save: async () => {},
@@ -32,7 +35,7 @@ test('answer requests enforce ownership and return a cached result for duplicate
     exports: {
       generateText: async () => {
         aiCalls += 1;
-        return JSON.stringify({ action: 'end_round', question: '' });
+        return JSON.stringify({ action: 'end_round', question: '', score: 8 });
       },
     },
   };

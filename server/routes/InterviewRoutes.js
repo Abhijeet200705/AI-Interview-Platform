@@ -6,6 +6,7 @@ const User = require('../models/User');
 const { generateText } = require('../config/gemini');
 const { buildFirstQuestionPrompt, buildFollowUpPrompt, buildEvaluationPrompt } = require('../utils/InterviewPrompts');
 const { parseEvaluation, parseFollowUpDecision } = require('../utils/aiResponses');
+const { adaptDifficulty, getInitialDifficulty } = require('../utils/difficulty');
 const { protect, adminOnly } = require('../middleware/authMiddleware');
 const validateBody = require('../middleware/validateBody');
 const aiLimiter = require('../middleware/aiRateLimit');
@@ -114,12 +115,14 @@ router.post('/start', protect, aiLimiter, validateBody(startSchema), async (req,
       return res.status(404).json({ message: 'User not found' });
     }
 
+    const difficulty = getInitialDifficulty(user.experience);
     const prompt = buildFirstQuestionPrompt({
       type,
       skills: user.skills,
       preferredJobRole: user.preferredJobRole,
       experience: user.experience,
       resumeSummary: user.resumeSummary,
+      difficulty,
     });
 
     let questionText;
@@ -135,12 +138,14 @@ router.post('/start', protect, aiLimiter, validateBody(startSchema), async (req,
     const interview = await Interview.create({
       user: user._id,
       type,
+      difficulty,
       questions: [{ text: questionText, isFollowUp: false, isFallback: usedFallback }],
     });
 
     res.status(201).json({
       interviewId: interview._id,
       question: interview.questions[0],
+      difficulty,
       ...(usedFallback && { warning: 'The AI returned an empty question, so a standard question is being used.' }),
     });
   } catch (err) {
@@ -218,38 +223,49 @@ router.post('/:interviewId/answer', protect, aiLimiter, validateBody(answerSchem
 
     let decision;
     let usedFallback = false;
-    if (claimedInterview.questions.length >= 7) {
-      decision = { action: 'end_round', question: '' };
-    } else {
-      const claimedQuestion = claimedInterview.questions[claimedInterview.questions.length - 1];
-      const user = await User.findById(req.user._id);
-      const prompt = buildFollowUpPrompt({
-        type: claimedInterview.type,
-        previousQuestion: claimedQuestion.text,
-        candidateAnswer: answer,
-        skills: user?.skills,
-        preferredJobRole: user?.preferredJobRole,
-        resumeSummary: user?.resumeSummary,
+    const claimedQuestion = claimedInterview.questions[claimedInterview.questions.length - 1];
+    const user = await User.findById(req.user._id);
+    const prompt = buildFollowUpPrompt({
+      type: claimedInterview.type,
+      previousQuestion: claimedQuestion.text,
+      candidateAnswer: answer,
+      skills: user?.skills,
+      preferredJobRole: user?.preferredJobRole,
+      resumeSummary: user?.resumeSummary,
+      difficulty: claimedInterview.difficulty,
+      strongAnswerStreak: claimedInterview.strongAnswerStreak,
+      weakAnswerStreak: claimedInterview.weakAnswerStreak,
+    });
+
+    let rawResponse;
+    try {
+      rawResponse = await generateText(prompt);
+    } catch (err) {
+      await Interview.updateOne(
+        { _id: interviewId, activeAnswerRequestId: requestId },
+        { $unset: { activeAnswerRequestId: 1, activeAnswerQuestionId: 1 } },
+      );
+      return aiFailure(res, err);
+    }
+
+    try {
+      decision = parseFollowUpDecision(rawResponse);
+    } catch (err) {
+      console.error('AI returned an invalid interview decision:', err);
+      usedFallback = true;
+      decision = { action: 'next_topic', question: fallbackFollowUpQuestion(claimedInterview.type) };
+    }
+
+    if (Number.isInteger(decision.score)) {
+      const difficultyUpdate = adaptDifficulty({
+        difficulty: claimedInterview.difficulty || 'easy',
+        score: decision.score,
+        strongAnswerStreak: claimedInterview.strongAnswerStreak || 0,
+        weakAnswerStreak: claimedInterview.weakAnswerStreak || 0,
       });
-
-      let rawResponse;
-      try {
-        rawResponse = await generateText(prompt);
-      } catch (err) {
-        await Interview.updateOne(
-          { _id: interviewId, activeAnswerRequestId: requestId },
-          { $unset: { activeAnswerRequestId: 1, activeAnswerQuestionId: 1 } },
-        );
-        return aiFailure(res, err);
-      }
-
-      try {
-        decision = parseFollowUpDecision(rawResponse);
-      } catch (err) {
-        console.error('AI returned an invalid interview decision:', err);
-        usedFallback = true;
-        decision = { action: 'next_topic', question: fallbackFollowUpQuestion(claimedInterview.type) };
-      }
+      claimedInterview.difficulty = difficultyUpdate.difficulty;
+      claimedInterview.strongAnswerStreak = difficultyUpdate.strongAnswerStreak;
+      claimedInterview.weakAnswerStreak = difficultyUpdate.weakAnswerStreak;
     }
 
     const completed = decision.action === 'end_round' || claimedInterview.questions.length >= 7;
@@ -262,10 +278,11 @@ router.post('/:interviewId/answer', protect, aiLimiter, validateBody(answerSchem
         isFallback: usedFallback,
       };
     const response = completed
-      ? { status: 'completed', message: 'Interview round completed' }
+      ? { status: 'completed', message: 'Interview round completed', difficulty: claimedInterview.difficulty }
       : {
         status: 'in-progress',
         question: nextQuestion,
+        difficulty: claimedInterview.difficulty,
         ...(usedFallback && { warning: 'The AI response could not be validated, so a standard follow-up is being used.' }),
       };
 

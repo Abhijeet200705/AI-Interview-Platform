@@ -9,6 +9,7 @@ function InterviewRoom() {
 
   const [interviewId, setInterviewId] = useState(null);
   const [question, setQuestion] = useState(null);
+  const [difficulty, setDifficulty] = useState('easy');
   const [answer, setAnswer] = useState("");
   const [status, setStatus] = useState("loading"); // loading | in-progress | completed | error
   const [error, setError] = useState("");
@@ -34,6 +35,7 @@ function InterviewRoom() {
         if (!active) return;
         setInterviewId(res.data.interviewId);
         setQuestion(res.data.question);
+        setDifficulty(res.data.difficulty || 'easy');
         setWarning(res.data.warning || "");
         setStatus("in-progress");
       })
@@ -77,10 +79,12 @@ function InterviewRoom() {
       );
       if (res.data.status === "completed") {
         submissionRef.current = null;
+        setDifficulty(res.data.difficulty || difficulty);
         setStatus("completed");
       } else {
         submissionRef.current = null;
         setQuestion(res.data.question);
+        setDifficulty(res.data.difficulty || difficulty);
         setWarning(res.data.warning || "");
         setAnswer("");
       }
@@ -151,6 +155,7 @@ function InterviewRoom() {
         </button>
       )}
       <h2>{type} Interview</h2>
+      <p>Difficulty: {difficulty}</p>
       {question?.isFollowUp && (
         <p style={{ fontStyle: "italic" }}>Follow-up question</p>
       )}

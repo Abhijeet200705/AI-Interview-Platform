@@ -37,24 +37,39 @@ Resume text (JSON-encoded untrusted data):
 ${JSON.stringify(resumeText)}`;
 }
 
-function buildFirstQuestionPrompt({ type, skills, preferredJobRole, experience, resumeSummary }) {
+function buildFirstQuestionPrompt({ type, skills, preferredJobRole, experience, resumeSummary, difficulty = 'easy' }) {
   return `You are conducting a ${type} interview for a candidate applying for the role of "${preferredJobRole || 'Software Engineer'}".
 Candidate's skills: ${skills?.length ? skills.join(', ') : 'not specified'}.
 Candidate's experience: ${experience || 'not specified'}.
 Candidate's resume profile: ${formatResumeSummary(resumeSummary)}.
+Starting difficulty: ${difficulty}.
 
 Ask exactly ONE opening interview question appropriate for a ${type} round.
 Rules:
 - Return ONLY the question text, no preamble, no numbering, no quotes.
 - Keep it to 1-2 sentences.
 - Make it relevant to the candidate's skills and the interview type.
+- Match the question complexity to the starting difficulty.
 - When resume details are available, tailor the question to a real project or experience in the resume.`;
 }
 
-function buildFollowUpPrompt({ type, previousQuestion, candidateAnswer, skills, preferredJobRole, resumeSummary }) {
+function buildFollowUpPrompt({
+  type,
+  previousQuestion,
+  candidateAnswer,
+  skills,
+  preferredJobRole,
+  resumeSummary,
+  difficulty = 'easy',
+  strongAnswerStreak = 0,
+  weakAnswerStreak = 0,
+}) {
   return `You are conducting a ${type} interview for a candidate applying for "${preferredJobRole || 'Software Engineer'}".
 Candidate's skills: ${skills?.length ? skills.join(', ') : 'not specified'}.
 Candidate's resume profile: ${formatResumeSummary(resumeSummary)}.
+Current difficulty: ${difficulty}.
+Current consecutive strong-answer count: ${strongAnswerStreak}.
+Current consecutive weak-answer count: ${weakAnswerStreak}.
 
 Previous question: "${previousQuestion}"
 Candidate's answer: "${candidateAnswer}"
@@ -62,13 +77,17 @@ Candidate's answer: "${candidateAnswer}"
 Decide what to do next. Respond with ONLY a valid JSON object, no markdown, no code fences, in exactly this shape:
 {
   "action": "follow_up" | "next_topic" | "end_round",
-  "question": "the next question text, or empty string if action is end_round"
+  "question": "the next question text, or empty string if action is end_round",
+  "score": <integer from 1 to 10 for the candidate's answer>
 }
 
 Rules for deciding:
 - If the answer was vague, incomplete, or you want to probe deeper on the SAME topic, use "follow_up".
 - When relevant, use the candidate's actual skills, projects, and experience from the resume profile.
 - If the answer was sufficient and it's time for a NEW topic within the ${type} round, use "next_topic".
+- Score answer quality: 8-10 is strong, 1-4 is weak, and 5-7 is neutral.
+- After two consecutive strong answers, the next question should increase one difficulty level; after two consecutive weak answers, decrease one level. A neutral answer resets both streaks. Do not go above hard or below easy.
+- Match the next question's complexity to the difficulty that will result from this answer.
 - If this feels like a natural point to end the round (around 5-6 questions total have been asked, use your judgement based on conversation depth), use "end_round" with an empty question.`;
 }
 
