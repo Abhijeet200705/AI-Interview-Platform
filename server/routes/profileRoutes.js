@@ -1,6 +1,7 @@
 const express = require('express');
 const multer = require('multer');
 const path = require('path');
+require('@napi-rs/canvas');
 const { PDFParse } = require('pdf-parse');
 const { generateText } = require('../config/gemini');
 const { protect } = require('../middleware/authMiddleware');
